@@ -68,8 +68,8 @@ export function Header({ dashboard = false, onMenuClick }: { dashboard?: boolean
         {landingLinks.map((link) => <a key={link.label} href={link.href}>{link.label}</a>)}
       </nav>
       <div className="landing-actions">
-        <Link className="button button-quiet button-small" href="/login">Log In</Link>
-        <Link className="button button-primary button-small" href="/signup">Sign Up <Icon name="arrow" size={15} /></Link>
+        <Link className="button button-quiet button-small" href="/login">Sign In</Link>
+        <Link className="button button-quite button-small" href="/signup">Sign Up <Icon name="arrow" size={15} /></Link>
       </div>
     </header>
   );
