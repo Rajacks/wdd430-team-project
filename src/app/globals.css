@@ -284,3 +284,122 @@ button { cursor: pointer; }
   .header-logout { width: 36px; padding: 0; }.header-logout span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; }
   .login-main { padding: 24px 15px 40px; }.login-card { padding: 25px 20px; }
 }
+
+
+/* =================================
+   StudyPal Navigation Improvements
+================================= */
+
+/* Landing navigation */
+.landing-nav-link {
+  position: relative;
+  padding: 10px 2px;
+  color: #64748b;
+  font-weight: 600;
+  transition: color 0.2s ease;
+}
+
+.landing-nav-link::after {
+  content: "";
+  position: absolute;
+  bottom: 2px;
+  left: 0;
+  width: 0;
+  height: 2px;
+  border-radius: 10px;
+  background: #c4a46b;
+  transition: width 0.25s ease;
+}
+
+.landing-nav-link:hover,
+.landing-nav-link.active {
+  color: #172b4d;
+}
+
+.landing-nav-link:hover::after,
+.landing-nav-link.active::after {
+  width: 100%;
+}
+
+/* Gold primary button */
+.button-gold {
+  border: 1px solid #c4a46b;
+  color: #172b4d;
+  background: #c4a46b;
+  box-shadow: 0 4px 12px #c4a46b30;
+  transition: all 0.2s ease;
+}
+
+.button-gold:hover {
+  transform: translateY(-2px);
+  border-color: #d4b57e;
+  background: #d4b57e;
+  box-shadow: 0 7px 18px #c4a46b45;
+}
+
+.nav-button-active {
+  color: #172b4d;
+  background: #f3eee3;
+  border-color: #e8d8b8;
+}
+
+/* Dashboard sidebar navigation */
+.sidebar-link {
+  position: relative;
+  transition: all 0.2s ease;
+}
+
+.sidebar-link:hover {
+  transform: translateX(3px);
+  color: #172b4d;
+  background: #f7f3eb;
+}
+
+.sidebar-link-active {
+  color: #172b4d;
+  background: #f3eee3;
+  font-weight: 700;
+  box-shadow: inset 3px 0 #c4a46b;
+}
+
+.sidebar-link-active svg {
+  color: #a58243;
+}
+
+/* Navigation tabs */
+.tab-button {
+  position: relative;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.tab-button:hover {
+  color: #a58243;
+}
+
+.tab-button.active,
+.tab-button[aria-selected="true"] {
+  color: #172b4d;
+  font-weight: 700;
+}
+
+/* Accessible keyboard focus */
+.landing-nav a:focus-visible,
+.landing-actions a:focus-visible,
+.sidebar-link:focus-visible,
+.tab-button:focus-visible {
+  outline: 3px solid #c4a46b;
+  outline-offset: 4px;
+  border-radius: 6px;
+}
+
+/* Respect reduced motion preferences */
+@media (prefers-reduced-motion: reduce) {
+
+  .landing-nav-link,
+  .landing-nav-link::after,
+  .button-gold,
+  .sidebar-link,
+  .tab-button {
+    transition: none;
+  }
+}
