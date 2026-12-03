@@ -710,3 +710,168 @@ button { cursor: pointer; }
     font-size: 28px;
   }
 }
+
+
+/* Settings page */
+.settings-page {
+  width: 100%;
+  max-width: 1050px;
+  margin: 0 auto;
+}
+
+.settings-heading {
+  align-items: center;
+  margin-bottom: 30px;
+}
+
+.settings-heading-icon {
+  width: 48px;
+  height: 48px;
+  display: grid;
+  place-items: center;
+  border: 1px solid var(--border);
+  border-radius: 15px;
+  color: var(--primary);
+  background: var(--card);
+}
+
+.settings-layout {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+
+.settings-section {
+  min-width: 0;
+  padding: 23px;
+  border: 1px solid var(--border);
+  border-radius: 17px;
+  background: var(--card);
+  box-shadow: 0 4px 18px #253b6108;
+}
+
+.settings-section-heading {
+  display: flex;
+  align-items: center;
+  gap: 13px;
+  padding-bottom: 19px;
+  border-bottom: 1px solid var(--border);
+}
+
+.settings-section-icon {
+  width: 41px;
+  height: 41px;
+  flex: 0 0 41px;
+  display: grid;
+  place-items: center;
+  border-radius: 12px;
+}
+
+.settings-blue {
+  color: #2563eb;
+  background: #eff6ff;
+}
+
+.settings-purple {
+  color: #7c3aed;
+  background: #f5f3ff;
+}
+
+.settings-orange {
+  color: #ea580c;
+  background: #fff7ed;
+}
+
+.settings-section-heading h2 {
+  margin: 0;
+  color: var(--foreground);
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.settings-section-heading p {
+  margin: 5px 0 0;
+  color: var(--secondary-text);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.settings-option {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 15px;
+  padding-top: 20px;
+}
+
+.settings-option-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.settings-option-copy strong {
+  color: var(--foreground);
+  font-size: 12px;
+  font-weight: 650;
+}
+
+.settings-option-copy span {
+  color: var(--secondary-text);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.settings-theme-toggle {
+  width: 39px;
+  height: 39px;
+  flex: 0 0 39px;
+  border: 1px solid var(--border);
+  border-radius: 11px;
+  color: var(--foreground);
+  background: var(--background);
+}
+
+.settings-theme-toggle:hover {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+
+.settings-managed-label {
+  color: var(--secondary-text);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.settings-footer {
+  margin-top: 25px;
+  color: var(--secondary-text);
+  font-size: 10px;
+  text-align: center;
+}
+
+@media (max-width: 760px) {
+  .settings-layout {
+    grid-template-columns: 1fr;
+    gap: 13px;
+  }
+
+  .settings-section {
+    padding: 19px;
+  }
+}
+
+@media (max-width: 540px) {
+  .settings-heading {
+    margin-bottom: 20px;
+  }
+
+  .settings-heading-icon {
+    width: 40px;
+    height: 40px;
+  }
+
+  .settings-option {
+    gap: 9px;
+  }
+}
