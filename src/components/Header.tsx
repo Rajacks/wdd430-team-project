@@ -20,6 +20,11 @@ type Account = {
   profileHref: string;
 };
 
+type HomeAccount = {
+  name: string;
+  role: "student" | "admin";
+};
+
 function getInitials(name: string) {
   return (name || "Student")
     .trim()
@@ -41,42 +46,86 @@ export function Header({
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [account, setAccount] = useState<Account | null>(null);
+  const [homeAccount, setHomeAccount] = useState<HomeAccount | null>(null);
+  const [homeAccountLoading, setHomeAccountLoading] = useState(true);
+  const [logoutLoading, setLogoutLoading] = useState(false);
 
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    if (!dashboard) return;
+    if (dashboard) {
+      async function loadAccount() {
+        try {
+          const response = await fetch("/api/students/me");
 
-    async function loadAccount() {
+          if (!response.ok) {
+            throw new Error("Unable to load student account.");
+          }
+
+          const data = await response.json();
+          const student = data.student;
+
+          if (!student) {
+            throw new Error(
+              "Student information is missing from the API response."
+            );
+          }
+
+          setAccount({
+            name: student.name || "Student",
+            program: student.program || "Student",
+            profileHref: "/profile",
+          });
+        } catch (error) {
+          console.error("Could not load account information:", error);
+        }
+      }
+
+      loadAccount();
+      return;
+    }
+
+    async function loadHomeAccount() {
       try {
-        const response = await fetch("/api/students/me");
+        const response = await fetch("/api/auth/session", {
+          cache: "no-store",
+        });
 
         if (!response.ok) {
-          throw new Error("Unable to load student account.");
+          throw new Error("Unable to check login session.");
         }
 
         const data = await response.json();
-        const student = data.student;
 
-        if (!student) {
-          throw new Error("Student information is missing from the API response.");
+        if (
+          data.authenticated &&
+          data.user &&
+          (data.user.role === "student" || data.user.role === "admin")
+        ) {
+          setHomeAccount({
+            name: data.user.name || "User",
+            role: data.user.role,
+          });
+        } else {
+          setHomeAccount(null);
         }
-
-        setAccount({
-          name: student.name || "Student",
-          program: student.program || "Student",
-          profileHref: "/profile",
-        });
       } catch (error) {
-        console.error("Could not load account information:", error);
+        console.error("Could not check homepage session:", error);
+        setHomeAccount(null);
+      } finally {
+        setHomeAccountLoading(false);
       }
     }
 
-    loadAccount();
+    loadHomeAccount();
   }, [dashboard]);
 
   async function handleLogOut() {
+    if (logoutLoading) return;
+
+    setLogoutLoading(true);
+
     try {
       const response = await fetch("/api/auth/logout", {
         method: "POST",
@@ -86,10 +135,15 @@ export function Header({
         throw new Error("Logout failed.");
       }
 
+      setAccount(null);
+      setHomeAccount(null);
+      setAccountMenuOpen(false);
+
       router.replace("/");
       router.refresh();
     } catch (error) {
       console.error("Could not log out:", error);
+      setLogoutLoading(false);
     }
   }
 
@@ -112,7 +166,10 @@ export function Header({
 
         <label className="header-search">
           <Icon name="search" size={18} />
-          <input aria-label="Search StudyPal" placeholder="Search anything..." />
+          <input
+            aria-label="Search StudyPal"
+            placeholder="Search anything..."
+          />
           <kbd>⌘ K</kbd>
         </label>
 
@@ -172,9 +229,10 @@ export function Header({
             type="button"
             className="button button-outline button-small header-logout"
             onClick={handleLogOut}
+            disabled={logoutLoading}
           >
             <Icon name="logout" size={15} />
-            <span>Log out</span>
+            <span>{logoutLoading ? "Logging out..." : "Log out"}</span>
           </button>
         </div>
       </header>
@@ -185,6 +243,7 @@ export function Header({
     <header className="landing-header">
       <div className="landing-brand-row">
         <DarkModeToggle />
+
         <Link href="/" className="brand" aria-label="StudyPal home">
           <span className="brand-mark">
             <Icon name="sparkles" size={19} />
@@ -211,18 +270,56 @@ export function Header({
       </nav>
 
       <div className="landing-actions">
-        <Link
-          className={`button button-quiet button-small ${
-            pathname === "/login" ? "nav-button-active" : ""
-          }`}
-          href="/login"
-        >
-          Sign In
-        </Link>
+        {homeAccountLoading ? (
+          <span className="landing-nav-link">Loading...</span>
+        ) : homeAccount ? (
+          <>
+            <span className="landing-nav-link">
+              Welcome, {homeAccount.name.split(" ")[0]}
+            </span>
 
-        <Link className="button button-gold button-small" href="/signup">
-          Sign Up <Icon name="arrow" size={15} />
-        </Link>
+            <Link
+              className="button button-primary button-small"
+              href={
+                homeAccount.role === "admin"
+                  ? "/admin"
+                  : "/dashboard"
+              }
+            >
+              {homeAccount.role === "admin"
+                ? "Admin Dashboard"
+                : "Student Dashboard"}
+            </Link>
+
+            <button
+              type="button"
+              className="button button-outline button-small"
+              onClick={handleLogOut}
+              disabled={logoutLoading}
+            >
+              <Icon name="logout" size={15} />
+              {logoutLoading ? "Logging out..." : "Log Out"}
+            </button>
+          </>
+        ) : (
+          <>
+            <Link
+              className={`button button-quiet button-small ${
+                pathname === "/login" ? "nav-button-active" : ""
+              }`}
+              href="/login"
+            >
+              Sign In
+            </Link>
+
+            <Link
+              className="button button-gold button-small"
+              href="/signup"
+            >
+              Sign Up <Icon name="arrow" size={15} />
+            </Link>
+          </>
+        )}
       </div>
     </header>
   );
