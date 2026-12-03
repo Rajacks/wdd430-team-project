@@ -125,7 +125,7 @@ export default async function DashboardPage() {
                 />
               ))
             ) : (
-              <p>You haven't joined any study groups yet.</p>
+              <p>You haven&apos;t joined any study groups yet.</p>
             )}
           </div>
         </section>
