@@ -21,9 +21,10 @@ type Account = {
 };
 
 function getInitials(name: string) {
-  return name
+  return (name || "Student")
     .trim()
     .split(/\s+/)
+    .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0])
     .join("")
@@ -51,13 +52,20 @@ export function Header({
       try {
         const response = await fetch("/api/students/me");
 
-        if (!response.ok) return;
+        if (!response.ok) {
+          throw new Error("Unable to load student account.");
+        }
 
         const data = await response.json();
+        const student = data.student;
+
+        if (!student) {
+          throw new Error("Student information is missing from the API response.");
+        }
 
         setAccount({
-          name: data.name,
-          program: data.program || "Student",
+          name: student.name || "Student",
+          program: student.program || "Student",
           profileHref: "/profile",
         });
       } catch (error) {
@@ -87,7 +95,7 @@ export function Header({
 
   if (dashboard) {
     const accountName = account?.name || "Account";
-    const initials = account ? getInitials(account.name) : "?";
+    const initials = getInitials(account?.name || "Student");
 
     return (
       <header className="app-header">
