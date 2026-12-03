@@ -7,6 +7,7 @@ import { useEffect, useState } from "react";
 import { Avatar } from "./Avatar";
 import { DarkModeToggle } from "./DarkModeToggle";
 import { Icon } from "./Icon";
+import { studentProfile } from "@/lib/sample-data";
 
 const landingLinks = [
   { label: "Home", href: "/" },
@@ -36,6 +37,45 @@ function getInitials(name: string) {
     .toUpperCase();
 }
 
+function SurpriseDialog({ onClose }: { onClose: () => void }) {
+  return (
+    <div className="modal-backdrop" role="presentation" onClick={onClose}>
+      <div
+        className="modal-card"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="surprise-title"
+        onClick={(event) => event.stopPropagation()}
+      >
+        <button
+          type="button"
+          className="modal-close icon-button"
+          aria-label="Close congratulations window"
+          autoFocus
+          onClick={onClose}
+        >
+          <Icon name="close" />
+        </button>
+        <span className="modal-icon purple-modal">
+          <Icon name="sparkles" />
+        </span>
+        <h2 id="surprise-title">Congratulations!</h2>
+        <p>
+          You found the surprise! Keep learning together and celebrating every
+          win.
+        </p>
+        <button
+          type="button"
+          className="button button-primary"
+          onClick={onClose}
+        >
+          Awesome!
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function Header({
   dashboard = false,
   onMenuClick,
@@ -45,15 +85,45 @@ export function Header({
 }) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const [account, setAccount] = useState<Account | null>(null);
-  const [homeAccount, setHomeAccount] = useState<HomeAccount | null>(null);
-  const [homeAccountLoading, setHomeAccountLoading] = useState(true);
+  const [account, setAccount] = useState<Account | null>(() =>
+    process.env.NODE_ENV === "development" && dashboard
+      ? {
+          name: studentProfile.name,
+          program: studentProfile.program,
+          profileHref: "/profile",
+        }
+      : null,
+  );
+  const [homeAccount, setHomeAccount] = useState<HomeAccount | null>(() =>
+    process.env.NODE_ENV === "development" && !dashboard
+      ? { name: studentProfile.name, role: "student" }
+      : null,
+  );
+  const [homeAccountLoading, setHomeAccountLoading] = useState(
+    () => process.env.NODE_ENV !== "development" || dashboard,
+  );
   const [logoutLoading, setLogoutLoading] = useState(false);
+  const [surpriseOpen, setSurpriseOpen] = useState(false);
 
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
+    if (!surpriseOpen) return;
+
+    function handleKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") {
+        setSurpriseOpen(false);
+      }
+    }
+
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [surpriseOpen]);
+
+  useEffect(() => {
+    if (process.env.NODE_ENV === "development") return;
+
     if (dashboard) {
       async function loadAccount() {
         try {
@@ -174,6 +244,16 @@ export function Header({
         </label>
 
         <div className="header-actions">
+          <button
+            type="button"
+            className="button button-outline button-small"
+            aria-haspopup="dialog"
+            aria-expanded={surpriseOpen}
+            onClick={() => setSurpriseOpen(true)}
+          >
+            Surprise
+          </button>
+
           <div className="notification-wrap">
             <button
               type="button"
@@ -235,6 +315,9 @@ export function Header({
             <span>{logoutLoading ? "Logging out..." : "Log out"}</span>
           </button>
         </div>
+        {surpriseOpen && (
+          <SurpriseDialog onClose={() => setSurpriseOpen(false)} />
+        )}
       </header>
     );
   }
@@ -270,6 +353,15 @@ export function Header({
       </nav>
 
       <div className="landing-actions">
+        <button
+          type="button"
+          className="button button-outline button-small"
+          aria-haspopup="dialog"
+          aria-expanded={surpriseOpen}
+          onClick={() => setSurpriseOpen(true)}
+        >
+          Surprise
+        </button>
         {homeAccountLoading ? (
           <span className="landing-nav-link">Loading...</span>
         ) : homeAccount ? (
@@ -321,6 +413,9 @@ export function Header({
           </>
         )}
       </div>
+      {surpriseOpen && (
+        <SurpriseDialog onClose={() => setSurpriseOpen(false)} />
+      )}
     </header>
   );
 }

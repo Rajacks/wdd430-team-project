@@ -6,6 +6,11 @@ import { DashboardShell } from "@/components/DashboardShell";
 import { Icon } from "@/components/Icon";
 import { QuickActions } from "@/components/QuickActions";
 import { StudyGroupCard } from "@/components/StudyGroupCard";
+import {
+  studentProfile,
+  studyGroups,
+  taegProfile,
+} from "@/lib/sample-data";
 import { getSession } from "@/lib/session";
 import { sql } from "@/lib/db";
 
@@ -19,53 +24,82 @@ type DashboardGroup = {
 
 export default async function DashboardPage() {
   const session = await getSession();
+  const demoMode = process.env.NODE_ENV === "development";
 
-  if (!session) {
+  if (!session && !demoMode) {
     redirect("/login");
   }
 
-  const students = await sql`
-    SELECT name, program, role
-    FROM students
-    WHERE student_id = ${session.studentId}
-    LIMIT 1
-  `;
+  if (session?.role === "admin") {
+    redirect("/admin");
+  }
 
-  const student = students[0];
+  const studentId = session?.studentId ?? "emmanuel";
+  const fallbackProfile =
+    studentId === "taeg" || studentId === "taeg-dayley"
+      ? taegProfile
+      : studentProfile;
+  let name = fallbackProfile.name;
+  let profileGroups: DashboardGroup[] = studyGroups
+    .filter((group) => group.joined)
+    .map((group) => ({
+      id: group.id,
+      name: group.name,
+      course: group.course,
+      joined: true,
+      member_count: group.memberIds.length,
+    }));
+  let redirectToAdmin = false;
 
-  if (!student || student.role !== "student") {
-    if (student?.role === "admin") {
-      redirect("/admin");
+  if (!demoMode) {
+    try {
+      const students = await sql`
+        SELECT name, role
+        FROM students
+        WHERE student_id = ${studentId}
+        LIMIT 1
+      `;
+
+      const student = students[0];
+
+      if (student?.role === "admin") {
+        redirectToAdmin = true;
+      } else if (student?.role === "student") {
+        name = student.name || name;
+
+        const groups = await sql`
+          SELECT
+            sg.group_id::text AS id,
+            sg.group_name AS name,
+            COALESCE(c.course_code, 'General') AS course,
+            TRUE AS joined,
+            COUNT(DISTINCT gm.student_id)::int AS member_count
+          FROM study_groups sg
+          INNER JOIN group_memberships mine
+            ON mine.group_id = sg.group_id
+            AND mine.student_id = ${studentId}
+          LEFT JOIN courses c
+            ON c.course_id = sg.course_id
+          LEFT JOIN group_memberships gm
+            ON gm.group_id = sg.group_id
+          GROUP BY
+            sg.group_id,
+            sg.group_name,
+            c.course_code,
+            sg.created_at
+          ORDER BY sg.created_at DESC
+        `;
+
+        profileGroups = groups as DashboardGroup[];
+      }
+    } catch (error) {
+      console.error("Could not load dashboard data; using sample data:", error);
     }
-
-    redirect("/login");
   }
 
-  const groups = await sql`
-    SELECT
-      sg.group_id::text AS id,
-      sg.group_name AS name,
-      COALESCE(c.course_code, 'General') AS course,
-      TRUE AS joined,
-      COUNT(DISTINCT gm.student_id)::int AS member_count
-    FROM study_groups sg
-    INNER JOIN group_memberships mine
-      ON mine.group_id = sg.group_id
-      AND mine.student_id = ${session.studentId}
-    LEFT JOIN courses c
-      ON c.course_id = sg.course_id
-    LEFT JOIN group_memberships gm
-      ON gm.group_id = sg.group_id
-    GROUP BY
-      sg.group_id,
-      sg.group_name,
-      c.course_code,
-      sg.created_at
-    ORDER BY sg.created_at DESC
-  `;
-
-  const profileGroups = groups as DashboardGroup[];
-  const name = student.name || "Student";
+  if (redirectToAdmin) {
+    redirect("/admin");
+  }
 
   const initials = name
     .split(" ")
