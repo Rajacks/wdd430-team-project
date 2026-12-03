@@ -1,3 +1,11 @@
-import { placeholderResponse } from "@/app/api/_placeholder";
 
-export function POST() { return placeholderResponse("POST", "/api/auth/logout"); }
+import { NextResponse } from "next/server";
+import { deleteSession } from "@/lib/session";
+
+export async function POST() {
+  await deleteSession();
+
+  return NextResponse.json({
+    message: "Logged out successfully.",
+  });
+}

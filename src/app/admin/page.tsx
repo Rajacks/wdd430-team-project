@@ -1,146 +1,88 @@
 
-import { redirect } from "next/navigation";
-import { AdminShell } from "@/components/AdminShell";
+import Link from "next/link";
 import { Icon } from "@/components/Icon";
-import { getSession } from "@/lib/session";
-import { sql } from "@/lib/db";
 
-export const dynamic = "force-dynamic";
-
-export default async function AdminDashboardPage() {
-  const session = await getSession();
-
-  if (!session) {
-    redirect("/login");
-  }
-
-  // Verify the current database role, not just the session role.
-  const admins = await sql`
-    SELECT student_id
-    FROM students
-    WHERE student_id = ${session.studentId}
-      AND role = 'admin'
-    LIMIT 1
-  `;
-
-  if (admins.length === 0) {
-    redirect("/dashboard");
-  }
-
-  const [stats, recentStudents] = await Promise.all([
-    sql`
-      SELECT
-        COUNT(*)::int AS total_students,
-        COUNT(*) FILTER (WHERE role = 'admin')::int AS total_admins
-      FROM students
-    `,
-    sql`
-      SELECT student_id, name, email, role, created_at
-      FROM students
-      ORDER BY created_at DESC
-      LIMIT 5
-    `,
-  ]);
-
-  const totalStudents = Number(stats[0].total_students);
-  const totalAdmins = Number(stats[0].total_admins);
-  const regularStudents = totalStudents - totalAdmins;
+export function AdminShell({
+  children,
+  activePage,
+}: {
+  children: React.ReactNode;
+  activePage: "dashboard" | "students";
+}) {
+  const links = [
+    {
+      label: "Admin Dashboard",
+      href: "/admin",
+      icon: "home" as const,
+      active: activePage === "dashboard",
+    },
+    {
+      label: "Manage Students",
+      href: "/admin/students",
+      icon: "users" as const,
+      active: activePage === "students",
+    },
+  ];
 
   return (
-    <AdminShell activePage="dashboard">
-      <div className="page-heading dashboard-welcome">
-        <div>
-          <span className="eyebrow">PLATFORM OVERVIEW</span>
-          <h1>Admin Dashboard</h1>
-          <p>Manage your StudyPal community and student accounts.</p>
+    <div className="dashboard-layout">
+      <aside className="sidebar">
+        <div className="sidebar-brand-row">
+          <Link href="/" className="brand sidebar-brand">
+            <span className="brand-mark">
+              <Icon name="sparkles" size={18} />
+            </span>
+            <span>StudyPal</span>
+          </Link>
         </div>
-      </div>
 
-      <div className="dashboard-panels">
-        <section className="panel-card card">
-          <span className="eyebrow">TOTAL ACCOUNTS</span>
-          <h2 className="mt-3 text-3xl font-bold">
-            {totalStudents}
-          </h2>
-          <p className="mt-2 text-sm text-slate-500">
-            Registered StudyPal accounts
-          </p>
-        </section>
+        <span className="sidebar-label">ADMINISTRATION</span>
 
-        <section className="panel-card card">
-          <span className="eyebrow">STUDENT ACCOUNTS</span>
-          <h2 className="mt-3 text-3xl font-bold">
-            {regularStudents}
-          </h2>
-          <p className="mt-2 text-sm text-slate-500">
-            Regular student accounts
-          </p>
-        </section>
+        <nav className="sidebar-nav" aria-label="Admin navigation">
+          {links.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              className={`sidebar-link ${
+                link.active ? "sidebar-link-active" : ""
+              }`}
+              aria-current={link.active ? "page" : undefined}
+            >
+              <Icon name={link.icon} size={19} />
+              <span>{link.label}</span>
+            </Link>
+          ))}
+        </nav>
 
-        <section className="panel-card card">
-          <span className="eyebrow">ADMINISTRATORS</span>
-          <h2 className="mt-3 text-3xl font-bold">
-            {totalAdmins}
-          </h2>
-          <p className="mt-2 text-sm text-slate-500">
-            Accounts with admin privileges
-          </p>
-        </section>
-      </div>
-
-      <section className="panel-card card mt-6">
-        <div className="section-heading">
-          <div>
-            <span className="eyebrow">LATEST ACTIVITY</span>
-            <h2>Recent registrations</h2>
+        <div className="sidebar-bottom">
+          <div className="sidebar-help">
+            <span className="help-orb">
+              <Icon name="shield-check" size={17} />
+            </span>
+            <strong>Administrator access</strong>
+            <p>Manage your StudyPal platform.</p>
           </div>
 
-          <a href="/admin/students" className="text-link">
-            Manage students →
-          </a>
+          <Link href="/api/auth/logout" className="sidebar-link logout-link">
+            <Icon name="logout" size={19} />
+            <span>Log Out</span>
+          </Link>
         </div>
+      </aside>
 
-        <div className="overflow-x-auto">
-          <table className="w-full text-left text-sm">
-            <thead>
-              <tr className="border-b text-slate-500">
-                <th className="py-3">Student</th>
-                <th className="py-3">Email</th>
-                <th className="py-3">Role</th>
-              </tr>
-            </thead>
+      <div className="dashboard-main">
+        <header className="app-header">
+          <div className="header-actions">
+            <span className="eyebrow">STUDYPAL ADMINISTRATION</span>
+          </div>
 
-            <tbody>
-              {recentStudents.map((student) => (
-                <tr
-                  key={student.student_id}
-                  className="border-b last:border-0"
-                >
-                  <td className="py-4 font-semibold">
-                    {student.name}
-                  </td>
-                  <td className="py-4 text-slate-500">
-                    {student.email}
-                  </td>
-                  <td className="py-4">
-                    <span className="rounded-full bg-blue-50 px-3 py-1 text-xs font-semibold text-blue-700">
-                      {student.role}
-                    </span>
-                  </td>
-                </tr>
-              ))}
+          <Link href="/" className="button button-outline button-small">
+            Visit website
+          </Link>
+        </header>
 
-              {recentStudents.length === 0 && (
-                <tr>
-                  <td colSpan={3} className="py-6 text-center">
-                    No student accounts found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-      </section>
-    </AdminShell>
+        <main className="dashboard-content">{children}</main>
+      </div>
+    </div>
   );
 }
