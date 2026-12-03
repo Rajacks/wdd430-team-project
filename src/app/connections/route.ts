@@ -5,35 +5,21 @@ import { getSession } from "@/lib/session";
 
 export const dynamic = "force-dynamic";
 
-async function getStudentId() {
-  const session = await getSession();
-
-  if (!session) return null;
-
-  // Verify the user's current role in the database.
-  const students = await sql`
-    SELECT student_id
-    FROM students
-    WHERE student_id = ${session.studentId}
-      AND role = 'student'
-    LIMIT 1
-  `;
-
-  return students.length > 0 ? session.studentId : null;
-}
-
 export async function GET() {
   try {
-    const studentId = await getStudentId();
+    const session = await getSession();
 
-    if (!studentId) {
+    if (!session) {
       return NextResponse.json(
         { message: "Unauthorized." },
         { status: 401 }
       );
     }
 
-    const [requests, connections] = await Promise.all([
+    const studentId = session.studentId;
+
+    const [requests, acceptedConnections] = await Promise.all([
+      // Requests received by the logged-in student.
       sql`
         SELECT
           c.connection_id,
@@ -65,14 +51,16 @@ export async function GET() {
           s.bio
         ORDER BY c.created_at DESC
       `,
+
+      // Accepted connections in either direction.
       sql`
         SELECT
           c.connection_id,
+          c.created_at,
           s.student_id,
           s.name,
           s.program,
           s.bio,
-          c.created_at,
           COALESCE(
             STRING_AGG(DISTINCT co.course_code, ', '),
             ''
@@ -80,8 +68,7 @@ export async function GET() {
         FROM connections c
         JOIN students s
           ON s.student_id = CASE
-            WHEN c.sender_id = ${studentId}
-            THEN c.recipient_id
+            WHEN c.sender_id = ${studentId} THEN c.recipient_id
             ELSE c.sender_id
           END
         LEFT JOIN enrollments e ON e.student_id = s.student_id
@@ -93,16 +80,19 @@ export async function GET() {
           AND c.status = 'accepted'
         GROUP BY
           c.connection_id,
+          c.created_at,
           s.student_id,
           s.name,
           s.program,
-          s.bio,
-          c.created_at
+          s.bio
         ORDER BY c.created_at DESC
       `,
     ]);
 
-    return NextResponse.json({ requests, connections });
+    return NextResponse.json({
+      requests,
+      connections: acceptedConnections,
+    });
   } catch (error) {
     console.error("Connections GET error:", error);
 
@@ -113,11 +103,12 @@ export async function GET() {
   }
 }
 
+// Send a connection request.
 export async function POST(request: Request) {
   try {
-    const studentId = await getStudentId();
+    const session = await getSession();
 
-    if (!studentId) {
+    if (!session) {
       return NextResponse.json(
         { message: "Unauthorized." },
         { status: 401 }
@@ -126,18 +117,13 @@ export async function POST(request: Request) {
 
     const body = await request.json();
     const recipientId = body.recipientId;
-    const message =
-      typeof body.message === "string"
-        ? body.message.trim()
-        : null;
 
     if (
       typeof recipientId !== "string" ||
-      recipientId === studentId ||
-      (message !== null && message.length > 1000)
+      recipientId === session.studentId
     ) {
       return NextResponse.json(
-        { message: "Invalid connection request." },
+        { message: "Invalid student selection." },
         { status: 400 }
       );
     }
@@ -157,71 +143,66 @@ export async function POST(request: Request) {
       );
     }
 
-    // Create the request and notification in one SQL statement.
-    const created = await sql`
-      WITH inserted AS (
-        INSERT INTO connections (
-          sender_id,
-          recipient_id,
-          status,
-          message,
-          created_at,
-          updated_at
-        )
-        SELECT
-          ${studentId},
-          ${recipientId},
-          'pending',
-          ${message},
-          NOW(),
-          NOW()
-        WHERE NOT EXISTS (
-          SELECT 1
-          FROM connections
-          WHERE (
-            sender_id = ${studentId}
-            AND recipient_id = ${recipientId}
-          )
-          OR (
-            sender_id = ${recipientId}
-            AND recipient_id = ${studentId}
-          )
-        )
-        RETURNING connection_id, recipient_id
-      ),
-      notified AS (
-        INSERT INTO notifications (
-          recipient_id,
-          notification_type,
-          message,
-          is_read,
-          created_at
-        )
-        SELECT
-          recipient_id,
-          'connection_request',
-          'You received a new connection request.',
-          FALSE,
-          NOW()
-        FROM inserted
-        RETURNING notification_id
+    const existing = await sql`
+      SELECT connection_id, status
+      FROM connections
+      WHERE (
+        sender_id = ${session.studentId}
+        AND recipient_id = ${recipientId}
       )
-      SELECT inserted.connection_id
-      FROM inserted
-      CROSS JOIN notified
+      OR (
+        sender_id = ${recipientId}
+        AND recipient_id = ${session.studentId}
+      )
+      LIMIT 1
     `;
 
-    if (created.length === 0) {
+    if (existing.length > 0) {
       return NextResponse.json(
         { message: "A connection request already exists." },
         { status: 409 }
       );
     }
 
+    const result = await sql`
+      INSERT INTO connections (
+        sender_id,
+        recipient_id,
+        status,
+        created_at,
+        updated_at
+      )
+      VALUES (
+        ${session.studentId},
+        ${recipientId},
+        'pending',
+        NOW(),
+        NOW()
+      )
+      RETURNING connection_id
+    `;
+
+    await sql`
+      INSERT INTO notifications (
+        recipient_id,
+        notification_type,
+        message,
+        is_read,
+        created_at
+      )
+      VALUES (
+        ${recipientId},
+        'connection_request',
+        'You received a new connection request.',
+        FALSE,
+        NOW()
+      )
+    `;
+
     return NextResponse.json(
       {
         message: "Connection request sent.",
-        connectionId: created[0].connection_id,
+        connectionId: result[0].connection_id,
       },
       { status: 201 }
     );
@@ -235,11 +216,12 @@ export async function POST(request: Request) {
   }
 }
 
+// Accept or decline a received connection request.
 export async function PATCH(request: Request) {
   try {
-    const studentId = await getStudentId();
+    const session = await getSession();
 
-    if (!studentId) {
+    if (!session) {
       return NextResponse.json(
         { message: "Unauthorized." },
         { status: 401 }
@@ -251,7 +233,7 @@ export async function PATCH(request: Request) {
 
     if (
       typeof connectionId !== "string" ||
-      (action !== "accept" && action !== "decline")
+      !["accept", "decline"].includes(action)
     ) {
       return NextResponse.json(
         { message: "Invalid request." },
@@ -259,54 +241,44 @@ export async function PATCH(request: Request) {
       );
     }
 
-    const newStatus =
-      action === "accept" ? "accepted" : "declined";
+    const newStatus = action === "accept" ? "accepted" : "declined";
 
-    const responseMessage =
-      action === "accept"
-        ? "Your connection request was accepted."
-        : "Your connection request was declined.";
-
-    // Update the request and notify its sender atomically.
-    const updated = await sql`
-      WITH changed AS (
-        UPDATE connections
-        SET
-          status = ${newStatus},
-          updated_at = NOW()
-        WHERE connection_id = ${connectionId}
-          AND recipient_id = ${studentId}
-          AND status = 'pending'
-        RETURNING sender_id
-      ),
-      notified AS (
-        INSERT INTO notifications (
-          recipient_id,
-          notification_type,
-          message,
-          is_read,
-          created_at
-        )
-        SELECT
-          sender_id,
-          'connection_response',
-          ${responseMessage},
-          FALSE,
-          NOW()
-        FROM changed
-        RETURNING notification_id
-      )
-      SELECT changed.sender_id
-      FROM changed
-      CROSS JOIN notified
+    const result = await sql`
+      UPDATE connections
+      SET
+        status = ${newStatus},
+        updated_at = NOW()
+      WHERE connection_id = ${connectionId}
+        AND recipient_id = ${session.studentId}
+        AND status = 'pending'
+      RETURNING sender_id
     `;
 
-    if (updated.length === 0) {
+    if (result.length === 0) {
       return NextResponse.json(
-        { message: "Pending connection request not found." },
+        { message: "Connection request not found." },
         { status: 404 }
       );
     }
+
+    await sql`
+      INSERT INTO notifications (
+        recipient_id,
+        notification_type,
+        message,
+        is_read,
+        created_at
+      )
+      VALUES (
+        ${result[0].sender_id},
+        'connection_response',
+        ${action === "accept"
+          ? "Your connection request was accepted."
+          : "Your connection request was declined."},
+        FALSE,
+        NOW()
+      )
+    `;
 
     return NextResponse.json({
       message: `Connection request ${newStatus}.`,
