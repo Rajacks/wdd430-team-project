@@ -1,11 +1,11 @@
+
 "use client";
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Avatar } from "./Avatar";
 import { DarkModeToggle } from "./DarkModeToggle";
-import { useDemoSession } from "./DemoSessionProvider";
 import { Icon } from "./Icon";
 
 const landingLinks = [
@@ -14,37 +14,112 @@ const landingLinks = [
   { label: "About", href: "/#about" },
 ];
 
-export function Header({ dashboard = false, onMenuClick }: { dashboard?: boolean; onMenuClick?: () => void }) {
+type Account = {
+  name: string;
+  program: string;
+  profileHref: string;
+};
+
+function getInitials(name: string) {
+  return name
+    .trim()
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((part) => part[0])
+    .join("")
+    .toUpperCase();
+}
+
+export function Header({
+  dashboard = false,
+  onMenuClick,
+}: {
+  dashboard?: boolean;
+  onMenuClick?: () => void;
+}) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
-  const { account, logOut } = useDemoSession();
+  const [account, setAccount] = useState<Account | null>(null);
+
   const router = useRouter();
   const pathname = usePathname();
-  const activeAccount = account ?? { name: "Emmanuel Ndogo", initials: "EN", program: "Computer Science", profileHref: "/profile" };
 
-  function handleLogOut() {
-    logOut();
-    setAccountMenuOpen(false);
-    router.push("/");
+  useEffect(() => {
+    if (!dashboard) return;
+
+    async function loadAccount() {
+      try {
+        const response = await fetch("/api/students/me");
+
+        if (!response.ok) return;
+
+        const data = await response.json();
+
+        setAccount({
+          name: data.name,
+          program: data.program || "Student",
+          profileHref: "/profile",
+        });
+      } catch (error) {
+        console.error("Could not load account information:", error);
+      }
+    }
+
+    loadAccount();
+  }, [dashboard]);
+
+  async function handleLogOut() {
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+      });
+
+      if (!response.ok) {
+        throw new Error("Logout failed.");
+      }
+
+      router.replace("/");
+      router.refresh();
+    } catch (error) {
+      console.error("Could not log out:", error);
+    }
   }
 
   if (dashboard) {
+    const accountName = account?.name || "Account";
+    const initials = account ? getInitials(account.name) : "?";
+
     return (
       <header className="app-header">
-        <button className="icon-button mobile-menu-button" type="button" aria-label="Toggle navigation" onClick={onMenuClick}>
+        <button
+          className="icon-button mobile-menu-button"
+          type="button"
+          aria-label="Toggle navigation"
+          onClick={onMenuClick}
+        >
           <Icon name="menu" />
         </button>
+
         <DarkModeToggle className="header-theme-toggle" />
+
         <label className="header-search">
           <Icon name="search" size={18} />
           <input aria-label="Search StudyPal" placeholder="Search anything..." />
           <kbd>⌘ K</kbd>
         </label>
+
         <div className="header-actions">
           <div className="notification-wrap">
-            <button type="button" className="icon-button notification-button" aria-label="Notifications" onClick={() => setNotificationsOpen(!notificationsOpen)}>
-              <Icon name="bell" size={19} /><span className="notification-dot" />
+            <button
+              type="button"
+              className="icon-button notification-button"
+              aria-label="Notifications"
+              onClick={() => setNotificationsOpen(!notificationsOpen)}
+            >
+              <Icon name="bell" size={19} />
+              <span className="notification-dot" />
             </button>
+
             {notificationsOpen && (
               <div className="notification-popover">
                 <strong>You’re all caught up!</strong>
@@ -52,27 +127,44 @@ export function Header({ dashboard = false, onMenuClick }: { dashboard?: boolean
               </div>
             )}
           </div>
+
           <div className="account-menu-wrap">
-            <button type="button" className="account-menu-trigger" aria-label="Open account menu" aria-expanded={accountMenuOpen} onClick={() => setAccountMenuOpen(!accountMenuOpen)}>
-              <Avatar initials={activeAccount.initials} size="sm" />
+            <button
+              type="button"
+              className="account-menu-trigger"
+              aria-label="Open account menu"
+              aria-expanded={accountMenuOpen}
+              onClick={() => setAccountMenuOpen(!accountMenuOpen)}
+            >
+              <Avatar initials={initials} size="sm" />
             </button>
+
             {accountMenuOpen && (
               <div className="account-menu">
                 <div className="account-menu-person">
-                  <Avatar initials={activeAccount.initials} size="sm" />
+                  <Avatar initials={initials} size="sm" />
                   <span>
-                    <strong>{activeAccount.name}</strong>
-                    <small>{activeAccount.program}</small>
+                    <strong>{accountName}</strong>
+                    <small>{account?.program || "Loading..."}</small>
                   </span>
                 </div>
-                <Link href={activeAccount.profileHref} onClick={() => setAccountMenuOpen(false)}>
+
+                <Link
+                  href={account?.profileHref || "/profile"}
+                  onClick={() => setAccountMenuOpen(false)}
+                >
                   <Icon name="user" size={16} />
                   My profile
                 </Link>
               </div>
             )}
           </div>
-          <button type="button" className="button button-outline button-small header-logout" onClick={handleLogOut}>
+
+          <button
+            type="button"
+            className="button button-outline button-small header-logout"
+            onClick={handleLogOut}
+          >
             <Icon name="logout" size={15} />
             <span>Log out</span>
           </button>
@@ -120,10 +212,7 @@ export function Header({ dashboard = false, onMenuClick }: { dashboard?: boolean
           Sign In
         </Link>
 
-        <Link
-          className="button button-gold button-small"
-          href="/signup"
-        >
+        <Link className="button button-gold button-small" href="/signup">
           Sign Up <Icon name="arrow" size={15} />
         </Link>
       </div>
