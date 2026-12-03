@@ -1,5 +1,9 @@
 
+"use client";
+
 import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { Icon } from "@/components/Icon";
 
 export function AdminShell({
@@ -9,6 +13,9 @@ export function AdminShell({
   children: React.ReactNode;
   activePage: "dashboard" | "students";
 }) {
+  const router = useRouter();
+  const [error, setError] = useState("");
+
   const links = [
     {
       label: "Admin Dashboard",
@@ -23,6 +30,27 @@ export function AdminShell({
       active: activePage === "students",
     },
   ];
+
+  async function handleLogout() {
+    setError("");
+
+    try {
+      const response = await fetch("/api/auth/logout", {
+        method: "POST",
+      });
+
+      if (!response.ok) {
+        throw new Error("Unable to log out. Please try again.");
+      }
+
+      router.replace("/login");
+      router.refresh();
+    } catch (err) {
+      setError(
+        err instanceof Error ? err.message : "Logout failed."
+      );
+    }
+  }
 
   return (
     <div className="dashboard-layout">
@@ -68,18 +96,31 @@ export function AdminShell({
             <span>Student View</span>
           </Link>
 
-          <Link href="/api/auth/logout" className="sidebar-link logout-link">
+          <button
+            type="button"
+            className="sidebar-link logout-link"
+            onClick={handleLogout}
+          >
             <Icon name="logout" size={19} />
             <span>Log Out</span>
-          </Link>
+          </button>
+
+          {error && (
+            <p role="alert" className="form-error">
+              {error}
+            </p>
+          )}
         </div>
       </aside>
 
       <div className="dashboard-main">
         <header className="app-header">
           <div className="header-actions">
-            <span className="eyebrow">STUDYPAL ADMINISTRATION</span>
+            <span className="eyebrow">
+              STUDYPAL ADMINISTRATION
+            </span>
           </div>
+
           <Link href="/" className="button button-outline button-small">
             Visit website
           </Link>
