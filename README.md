@@ -11,6 +11,7 @@ The application is designed to support students through student registration, co
 - **Taeg Dayley** – Team Leader
 - **Raymund Antrone**
 - **Emmanuel Ndogo**
+- **Emerald Awoke**
 
 ## Technologies
 
