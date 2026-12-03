@@ -1,37 +1,113 @@
+
 "use client";
 
 import { useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { authenticateDemoAccount } from "@/lib/demo-auth";
-import { useDemoSession } from "./DemoSessionProvider";
 import { Icon } from "./Icon";
 
 export function LoginForm() {
-  const [name, setName] = useState("");
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [error, setError] = useState("");
+  const [loading, setLoading] = useState(false);
+
   const router = useRouter();
-  const { logIn } = useDemoSession();
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const account = authenticateDemoAccount(name, password);
-    if (!account) {
-      setError("That name and password do not match a demo account.");
-      return;
-    }
 
-    logIn(account);
-    router.push("/dashboard");
+    setError("");
+    setLoading(true);
+
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          email: email.trim().toLowerCase(),
+          password,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setError(data.message || "Invalid email or password.");
+        return;
+      }
+
+      if (!["/dashboard", "/admin"].includes(data.redirectTo)) {
+        setError("Invalid login response.");
+        return;
+      }
+
+      router.push(data.redirectTo);
+      router.refresh();
+    } catch (error) {
+      console.error("Login error:", error);
+      setError("Unable to connect. Please try again.");
+    } finally {
+      setLoading(false);
+    }
   }
 
-  return <form className="login-form" onSubmit={handleSubmit}>
-    <label htmlFor="login-name">Name</label>
-    <input id="login-name" name="name" autoComplete="username" value={name} onChange={(event) => { setName(event.target.value); setError(""); }} placeholder="Emmanuel Ndogo or Taeg Dayley" required />
-    <label htmlFor="login-password">Password</label>
-    <input id="login-password" name="password" type="password" autoComplete="current-password" value={password} onChange={(event) => { setPassword(event.target.value); setError(""); }} placeholder="Enter your password" required />
-    {error && <p className="login-error" role="alert">{error}</p>}
-    <button className="button button-primary login-submit" type="submit">Log in <Icon name="arrow" size={16} /></button>
-    <p className="demo-only-note"><Icon name="sparkles" size={15} />Demo sign-in only. This does not provide real authentication or store real account data.</p>
-  </form>;
+  return (
+    <form className="login-form" onSubmit={handleSubmit}>
+      <label htmlFor="login-email">Email</label>
+
+      <input
+        id="login-email"
+        name="email"
+        type="email"
+        autoComplete="username"
+        placeholder="Enter your registered email"
+        value={email}
+        onChange={(event) => {
+          setEmail(event.target.value);
+          setError("");
+        }}
+        disabled={loading}
+        required
+      />
+
+      <label htmlFor="login-password">Password</label>
+
+      <input
+        id="login-password"
+        name="password"
+        type="password"
+        autoComplete="current-password"
+        placeholder="Enter your password"
+        value={password}
+        onChange={(event) => {
+          setPassword(event.target.value);
+          setError("");
+        }}
+        disabled={loading}
+        required
+      />
+
+      {error && (
+        <p className="login-error" role="alert">
+          {error}
+        </p>
+      )}
+
+      <button
+        className="button button-primary login-submit"
+        type="submit"
+        disabled={loading}
+      >
+        {loading ? (
+          "Signing in..."
+        ) : (
+          <>
+            Log in <Icon name="arrow" size={16} />
+          </>
+        )}
+      </button>
+    </form>
+  );
 }

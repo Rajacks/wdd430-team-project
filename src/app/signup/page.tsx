@@ -13,7 +13,7 @@ export default function SignupPage() {
   const [message, setMessage] = useState('');
   const [isSuccess, setIsSuccess] = useState(false);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setIsSuccess(false);
 
@@ -22,8 +22,36 @@ export default function SignupPage() {
       return;
     }
 
-    setMessage('Account created successfully! (Backend integration coming soon)');
-    setIsSuccess(true);
+    try {
+      const response = await fetch('/api/auth/register', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          name,
+          email,
+          password,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        setMessage(data.message || 'Unable to create account.');
+        return;
+      }
+
+      setMessage('Account created successfully! You can now sign in.');
+      setIsSuccess(true);
+
+      setName('');
+      setEmail('');
+      setPassword('');
+    } catch (error) {
+      console.error('Registration request failed:', error);
+      setMessage('Something went wrong. Please try again.');
+    }
   };
 
   return (
