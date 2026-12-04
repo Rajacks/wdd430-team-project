@@ -60,6 +60,12 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000) in your browser.
 
+### Local Dashboard Demo
+
+In development, `/dashboard` can be opened without a database session and uses
+the bundled sample student and study-group data. Database-backed actions still
+require the database to be configured and reachable.
+
 ## Available Commands
 
 | Command                | Description                          |

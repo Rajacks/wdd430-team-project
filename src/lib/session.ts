@@ -5,11 +5,13 @@ import { cookies } from "next/headers";
 
 const secret = process.env.SESSION_SECRET;
 
-if (!secret) {
-  throw new Error("SESSION_SECRET is not configured.");
-}
+function getSecretKey() {
+  if (!secret) {
+    throw new Error("SESSION_SECRET is not configured.");
+  }
 
-const secretKey = new TextEncoder().encode(secret);
+  return new TextEncoder().encode(secret);
+}
 
 export type SessionPayload = {
   studentId: string;
@@ -21,7 +23,7 @@ export async function createSession(payload: SessionPayload) {
     .setProtectedHeader({ alg: "HS256" })
     .setIssuedAt()
     .setExpirationTime("7d")
-    .sign(secretKey);
+    .sign(getSecretKey());
 
   const cookieStore = await cookies();
 
@@ -41,7 +43,7 @@ export async function getSession(): Promise<SessionPayload | null> {
   if (!token) return null;
 
   try {
-    const { payload } = await jwtVerify(token, secretKey);
+    const { payload } = await jwtVerify(token, getSecretKey());
 
     if (
       typeof payload.studentId !== "string" ||
