@@ -1,7 +1,6 @@
-
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { DashboardShell } from "@/components/DashboardShell";
 import { Icon } from "@/components/Icon";
 import {
@@ -14,11 +13,20 @@ type ApiStudent = {
   name: string;
   program: string | null;
   bio: string | null;
-  courses: string;
+  courses: string[];
+  shared_courses: string[];
+  shared_course_count: number;
+};
+
+type StudentsResponse = {
+  students: ApiStudent[];
+  availableCourses: string[];
+  message?: string;
 };
 
 export default function DiscoverPage() {
   const [students, setStudents] = useState<DiscoverStudent[]>([]);
+  const [availableCourses, setAvailableCourses] = useState<string[]>([]);
   const [query, setQuery] = useState("");
   const [filter, setFilter] = useState("All courses");
   const [searched, setSearched] = useState("");
@@ -26,72 +34,86 @@ export default function DiscoverPage() {
   const [error, setError] = useState("");
 
   useEffect(() => {
+    let active = true;
+
     async function loadStudents() {
+      setLoading(true);
+      setError("");
+
       try {
-        const response = await fetch("/api/students");
+        const params = new URLSearchParams();
 
-        const data = await response.json();
-
-        if (!response.ok) {
-          throw new Error(data.message || "Unable to load students.");
+        if (searched) {
+          params.set("courseCode", searched);
         }
 
-        const databaseStudents: DiscoverStudent[] = (
-          data.students as ApiStudent[]
-        ).map((student) => ({
-          id: student.student_id,
-          name: student.name,
-          program: student.program,
-          bio: student.bio,
-          courses: student.courses
-            ? student.courses.split(",").map((course) => course.trim())
-            : [],
-        }));
+        if (filter !== "All courses") {
+          params.set("filterCourse", filter);
+        }
 
-        setStudents(databaseStudents);
-      } catch (err) {
-        setError(
-          err instanceof Error
-            ? err.message
-            : "Something went wrong."
+        const queryString = params.toString();
+        const response = await fetch(
+          queryString ? `/api/students?${queryString}` : "/api/students"
         );
+        const data = (await response.json()) as StudentsResponse;
+
+        if (!response.ok) {
+          throw new Error(data.message || "Unable to load classmates.");
+        }
+
+        const databaseStudents: DiscoverStudent[] = data.students.map(
+          (student) => ({
+            id: student.student_id,
+            name: student.name,
+            program: student.program,
+            bio: student.bio,
+            courses: student.courses ?? [],
+            sharedCourses: student.shared_courses ?? [],
+            sharedCourseCount: Number(student.shared_course_count ?? 0),
+          })
+        );
+
+        if (active) {
+          setStudents(databaseStudents);
+          setAvailableCourses(data.availableCourses ?? []);
+        }
+      } catch (err) {
+        if (active) {
+          setError(
+            err instanceof Error
+              ? err.message
+              : "Something went wrong while finding classmates."
+          );
+          setStudents([]);
+        }
       } finally {
-        setLoading(false);
+        if (active) {
+          setLoading(false);
+        }
       }
     }
 
-    loadStudents();
-  }, []);
+    void loadStudents();
 
-  const availableCourses = useMemo(
-    () => Array.from(new Set(students.flatMap((student) => student.courses))).sort(),
-    [students]
-  );
+    return () => {
+      active = false;
+    };
+  }, [searched, filter]);
 
-  const results = useMemo(() => {
-    return students.filter((student) => {
-      const matchesQuery =
-        !searched ||
-        student.courses.some((course) =>
-          course.toLowerCase().includes(searched.toLowerCase())
-        );
-
-      const matchesFilter =
-        filter === "All courses" ||
-        student.courses.includes(filter);
-
-      return matchesQuery && matchesFilter;
-    });
-  }, [students, searched, filter]);
+  function clearSearch() {
+    setQuery("");
+    setSearched("");
+    setFilter("All courses");
+  }
 
   return (
     <DashboardShell>
       <div className="page-heading">
         <div>
           <span className="eyebrow">YOUR PEOPLE ARE HERE</span>
-          <h1>Find students</h1>
+          <h1>Find classmates</h1>
           <p>
-            Find classmates in your courses and make learning a team effort.
+            Discover students who are taking the same courses as you.
           </p>
         </div>
       </div>
@@ -117,68 +139,65 @@ export default function DiscoverPage() {
         </label>
 
         <button className="button button-primary" type="submit">
-          Find students <Icon name="arrow" size={16} />
+          Find classmates <Icon name="arrow" size={16} />
         </button>
       </form>
 
       <div className="results-toolbar">
         <div>
           <h2>
-            Students to know{" "}
-            <span className="result-count">{results.length}</span>
+            Classmates in your courses{" "}
+            <span className="result-count">{students.length}</span>
           </h2>
-          <p>Good people, great study sessions.</p>
+          <p>Students are ordered by the number of courses you share.</p>
         </div>
 
         <label className="filter-control">
           <Icon name="filter" size={17} />
-          <span className="sr-only">Filter by course</span>
-
+          <span className="sr-only">Filter by a shared course</span>
           <select
             value={filter}
             onChange={(event) => setFilter(event.target.value)}
           >
             <option>All courses</option>
             {availableCourses.map((course) => (
-              <option key={course}>{course}</option>
+              <option key={course} value={course}>
+                {course}
+              </option>
             ))}
           </select>
         </label>
       </div>
 
       {loading ? (
-        <div className="empty-state card">
-          <p>Loading students...</p>
+        <div className="empty-state card" aria-live="polite">
+          <p>Finding classmates...</p>
         </div>
       ) : error ? (
-        <div className="empty-state card">
-          <h3>Unable to load students</h3>
+        <div className="empty-state card" role="alert">
+          <h3>Unable to find classmates</h3>
           <p>{error}</p>
         </div>
-      ) : results.length > 0 ? (
+      ) : students.length > 0 ? (
         <div className="student-grid">
-          {results.map((student) => (
+          {students.map((student) => (
             <StudentCard key={student.id} student={student} />
           ))}
         </div>
       ) : (
-        <div className="empty-state card">
+        <div className="empty-state card" aria-live="polite">
           <span className="empty-icon">
             <Icon name="search" size={24} />
           </span>
-
-          <h3>No classmates found just yet</h3>
+          <h3>No classmates found</h3>
           <p>
-            Try a different course code or clear the course filter.
+            No other students share the selected course. Try another course
+            code or clear the filters.
           </p>
-
           <button
             className="button button-outline button-small"
-            onClick={() => {
-              setQuery("");
-              setSearched("");
-              setFilter("All courses");
-            }}
+            type="button"
+            onClick={clearSearch}
           >
             Clear search
           </button>
