@@ -14,17 +14,36 @@ type StudyGroup = {
   member_count: number;
 };
 
+type Course = {
+  id: string;
+  code: string;
+  name: string;
+  description: string | null;
+  enrolled: boolean;
+};
+
 export default function StudyGroupsPage() {
   const [tab, setTab] = useState("All groups");
   const [groups, setGroups] = useState<StudyGroup[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+
   const [updatingGroupIds, setUpdatingGroupIds] = useState<Set<string>>(
     new Set()
   );
-  const [showNotice, setShowNotice] = useState(false);
 
-  // Load study groups from the database
+  const [showNotice, setShowNotice] = useState(false);
+  const [courses, setCourses] = useState<Course[]>([]);
+  const [courseLoading, setCourseLoading] = useState(false);
+
+  const [groupName, setGroupName] = useState("");
+  const [description, setDescription] = useState("");
+  const [courseId, setCourseId] = useState("");
+
+  const [creating, setCreating] = useState(false);
+  const [createError, setCreateError] = useState("");
+
+  // Load study groups from the database.
   useEffect(() => {
     async function loadGroups() {
       try {
@@ -51,7 +70,39 @@ export default function StudyGroupsPage() {
     loadGroups();
   }, []);
 
-  // Filter groups based on selected tab
+  // Load available courses when the creation modal opens.
+  useEffect(() => {
+    if (!showNotice) return;
+
+    async function loadCourses() {
+      setCourseLoading(true);
+      setCreateError("");
+
+      try {
+        const response = await fetch("/api/courses");
+
+        if (!response.ok) {
+          const data = await response.json();
+          throw new Error(data.error || "Unable to load courses.");
+        }
+
+        const data = await response.json();
+        setCourses(data.courses || []);
+      } catch (err) {
+        setCreateError(
+          err instanceof Error
+            ? err.message
+            : "Unable to load courses."
+        );
+      } finally {
+        setCourseLoading(false);
+      }
+    }
+
+    loadCourses();
+  }, [showNotice]);
+
+  // Filter groups based on selected tab.
   const visibleGroups = useMemo(() => {
     if (tab === "Joined") {
       return groups.filter((group) => group.joined);
@@ -60,7 +111,7 @@ export default function StudyGroupsPage() {
     return groups;
   }, [groups, tab]);
 
-  // Join or leave a study group using the API
+  // Join or leave a study group.
   async function toggleGroup(groupId: string) {
     const group = groups.find((item) => item.id === groupId);
 
@@ -116,6 +167,67 @@ export default function StudyGroupsPage() {
         next.delete(groupId);
         return next;
       });
+    }
+  }
+
+  // Create a new study group.
+  async function createGroup(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+
+    if (!groupName.trim()) {
+      setCreateError("Please enter a group name.");
+      return;
+    }
+
+    setCreating(true);
+    setCreateError("");
+
+    try {
+      const response = await fetch("/api/study-groups", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          name: groupName.trim(),
+          description: description.trim(),
+          courseId: courseId || null,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || "Unable to create study group.");
+      }
+
+      const selectedCourse = courses.find(
+        (course) => course.id === courseId
+      );
+
+      const newGroup: StudyGroup = {
+        id: data.group.id,
+        name: data.group.name,
+        course: selectedCourse?.code || "General",
+        joined: true,
+        member_count: 1,
+      };
+
+      setGroups((current) => [newGroup, ...current]);
+      setTab("All groups");
+
+      setGroupName("");
+      setDescription("");
+      setCourseId("");
+      setShowNotice(false);
+    } catch (err) {
+      setCreateError(
+        err instanceof Error
+          ? err.message
+          : "Something went wrong while creating the group."
+      );
+    } finally {
+      setCreating(false);
     }
   }
 
@@ -244,12 +356,14 @@ export default function StudyGroupsPage() {
         </div>
       )}
 
-      {/* Create group notice */}
+      {/* Create group modal */}
       {showNotice && (
         <div
           className="modal-backdrop"
           role="presentation"
-          onClick={() => setShowNotice(false)}
+          onClick={() => {
+            if (!creating) setShowNotice(false);
+          }}
         >
           <div
             className="modal-card"
@@ -263,6 +377,7 @@ export default function StudyGroupsPage() {
               type="button"
               onClick={() => setShowNotice(false)}
               aria-label="Close"
+              disabled={creating}
             >
               <Icon name="close" />
             </button>
@@ -271,23 +386,88 @@ export default function StudyGroupsPage() {
               <Icon name="group" />
             </span>
 
-            <h2 id="create-group-title">
-              Group creation is coming soon
-            </h2>
+            <h2 id="create-group-title">Create a study group</h2>
 
             <p>
-              You can explore and join existing study groups.
-              Creating a group will be available once the creation
-              API is implemented.
+              Start a group and invite other students to learn together.
             </p>
 
-            <button
-              className="button button-primary"
-              type="button"
-              onClick={() => setShowNotice(false)}
-            >
-              Sounds good
-            </button>
+            <form onSubmit={createGroup}>
+              <div className="form-group">
+                <label htmlFor="group-name">Group name</label>
+                <input
+                  id="group-name"
+                  type="text"
+                  placeholder="e.g. WDD 430 Study Team"
+                  value={groupName}
+                  onChange={(event) => setGroupName(event.target.value)}
+                  required
+                  maxLength={100}
+                  disabled={creating}
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="group-description">
+                  Description
+                </label>
+                <textarea
+                  id="group-description"
+                  placeholder="What will your group study or work on?"
+                  value={description}
+                  onChange={(event) => setDescription(event.target.value)}
+                  rows={4}
+                  disabled={creating}
+                />
+              </div>
+
+              <div className="form-group">
+                <label htmlFor="group-course">Course (optional)</label>
+                <select
+                  id="group-course"
+                  value={courseId}
+                  onChange={(event) => setCourseId(event.target.value)}
+                  disabled={creating || courseLoading}
+                >
+                  <option value="">
+                    {courseLoading
+                      ? "Loading courses..."
+                      : "General study group"}
+                  </option>
+
+                  {courses.map((course) => (
+                    <option key={course.id} value={course.id}>
+                      {course.code} - {course.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {createError && (
+                <p className="error-message" role="alert">
+                  {createError}
+                </p>
+              )}
+
+              <div className="modal-actions">
+                <button
+                  className="button button-outline"
+                  type="button"
+                  onClick={() => setShowNotice(false)}
+                  disabled={creating}
+                >
+                  Cancel
+                </button>
+
+                <button
+                  className="button button-primary"
+                  type="submit"
+                  disabled={creating || courseLoading}
+                >
+                  {creating ? "Creating..." : "Create group"}
+                </button>
+              </div>
+            </form>
           </div>
         </div>
       )}
