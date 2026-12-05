@@ -6,6 +6,7 @@ import Link from "next/link";
 import { Avatar } from "@/components/Avatar";
 import { DashboardShell } from "@/components/DashboardShell";
 import { Icon } from "@/components/Icon";
+import { CourseManager } from "@/components/CourseManager";
 
 type StudentProfileData = {
   student_id: string;
@@ -256,10 +257,13 @@ export function ProfileView() {
                 ))}
               </div>
             ) : (
-              <p className="profile-empty">
-                You are not enrolled in any courses yet.
-              </p>
+              <p className="profile-empty">You are not enrolled in any courses yet.</p>
             )}
+            <CourseManager onChange={async () => {
+              const response = await fetch("/api/students/me");
+              const data = await response.json();
+              if (response.ok) setProfile(data.student);
+            }} />
           </div>
         )}
 
