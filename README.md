@@ -2,7 +2,7 @@
 
 **WDD 430 – Web Full-Stack Development Team Project**
 
-- **Live application:** [https://wdd430-team-project-studypal.vercel.app/](https://wdd430-team-project-studypal.vercel.app/)
+- **Live application:** [https://wdd430-team-project2.vercel.app/login](https://wdd430-team-project-studypal.vercel.app/)
 - **GitHub repository:** [https://github.com/Rajacks/wdd430-team-project](https://github.com/Rajacks/wdd430-team-project)
 
 ## Project Overview
@@ -80,7 +80,7 @@ Some administrative functionality remains under development, particularly the st
 
 Visit the deployed application:
 
-[https://wdd430-team-project-studypal.vercel.app/](https://wdd430-team-project-studypal.vercel.app/)
+[https://wdd430-team-project2.vercel.app/login]
 
 ### Creating an Account
 
