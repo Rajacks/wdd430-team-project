@@ -4,7 +4,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { getSession, signOut } from "next-auth/react";
+import { signOut } from "next-auth/react";
 import { Avatar } from "./Avatar";
 import { DarkModeToggle } from "./DarkModeToggle";
 import { Icon } from "./Icon";
@@ -26,6 +26,12 @@ type HomeAccount = {
   role: "student" | "admin";
 };
 
+type HeaderProps = {
+  dashboard?: boolean;
+  onMenuClick?: () => void;
+  initialAccount?: HomeAccount | null;
+};
+
 function getInitials(name: string) {
   return (name || "Student")
     .trim()
@@ -40,78 +46,47 @@ function getInitials(name: string) {
 export function Header({
   dashboard = false,
   onMenuClick,
-}: {
-  dashboard?: boolean;
-  onMenuClick?: () => void;
-}) {
+  initialAccount = null,
+}: HeaderProps) {
   const [notificationsOpen, setNotificationsOpen] = useState(false);
   const [accountMenuOpen, setAccountMenuOpen] = useState(false);
   const [account, setAccount] = useState<Account | null>(null);
-  const [homeAccount, setHomeAccount] = useState<HomeAccount | null>(null);
-  const [homeAccountLoading, setHomeAccountLoading] = useState(true);
   const [logoutLoading, setLogoutLoading] = useState(false);
 
   const router = useRouter();
   const pathname = usePathname();
 
   useEffect(() => {
-    if (dashboard) {
-      async function loadAccount() {
-        try {
-          const response = await fetch("/api/students/me");
+    if (!dashboard) return;
 
-          if (!response.ok) {
-            throw new Error("Unable to load student account.");
-          }
-
-          const data = await response.json();
-          const student = data.student;
-
-          if (!student) {
-            throw new Error(
-              "Student information is missing from the API response."
-            );
-          }
-
-          setAccount({
-            name: student.name || "Student",
-            program: student.program || "Student",
-            profileHref: "/profile",
-          });
-        } catch (error) {
-          console.error("Could not load account information:", error);
-        }
-      }
-
-      loadAccount();
-      return;
-    }
-
-    async function loadHomeAccount() {
+    async function loadAccount() {
       try {
-        const session = await getSession();
-        const user = session?.user;
+        const response = await fetch("/api/students/me");
 
-        if (
-          user &&
-          (user.role === "student" || user.role === "admin")
-        ) {
-          setHomeAccount({
-            name: user.name || "User",
-            role: user.role,
-          });
-        } else {
-          setHomeAccount(null);
+        if (!response.ok) {
+          throw new Error("Unable to load student account.");
         }
+
+        const data = await response.json();
+        const student = data.student;
+
+        if (!student) {
+          throw new Error(
+            "Student information is missing from the API response."
+          );
+        }
+
+        setAccount({
+          name: student.name || "Student",
+          program: student.program || "Student",
+          profileHref: "/profile",
+        });
       } catch (error) {
-        console.error("Could not check homepage session:", error);
-        setHomeAccount(null);
-      } finally {
-        setHomeAccountLoading(false);
+        console.error("Could not load account information:", error);
       }
     }
 
-    loadHomeAccount();
+    loadAccount();
   }, [dashboard]);
 
   async function handleLogOut() {
@@ -123,7 +98,6 @@ export function Header({
       await signOut({ redirect: false });
 
       setAccount(null);
-      setHomeAccount(null);
       setAccountMenuOpen(false);
 
       router.replace("/");
@@ -157,7 +131,7 @@ export function Header({
             aria-label="Search StudyPal"
             placeholder="Search anything..."
           />
-          <kbd>âŒ˜ K</kbd>
+          <kbd>⌘ K</kbd>
         </label>
 
         <div className="header-actions">
@@ -174,7 +148,7 @@ export function Header({
 
             {notificationsOpen && (
               <div className="notification-popover">
-                <strong>Youâ€™re all caught up!</strong>
+                <strong>You’re all caught up!</strong>
                 <p>New study updates will show up here.</p>
               </div>
             )}
@@ -257,23 +231,21 @@ export function Header({
       </nav>
 
       <div className="landing-actions">
-        {homeAccountLoading ? (
-          <span className="landing-nav-link">Loading...</span>
-        ) : homeAccount ? (
+        {initialAccount ? (
           <>
             <span className="landing-nav-link">
-              Welcome, {homeAccount.name.split(" ")[0]}
+              Welcome, {initialAccount.name.split(" ")[0]}
             </span>
 
             <Link
               className="button button-primary button-small"
               href={
-                homeAccount.role === "admin"
+                initialAccount.role === "admin"
                   ? "/admin"
                   : "/dashboard"
               }
             >
-              {homeAccount.role === "admin"
+              {initialAccount.role === "admin"
                 ? "Admin Dashboard"
                 : "Student Dashboard"}
             </Link>
