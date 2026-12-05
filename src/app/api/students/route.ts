@@ -1,15 +1,14 @@
-
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db";
-import { getSession } from "@/lib/session";
+import { auth } from "@/auth";
 
 export const dynamic = "force-dynamic";
 
 export async function GET() {
   try {
-    const session = await getSession();
+    const session = await auth();
 
-    if (!session || session.role !== "student") {
+    if (!session?.user?.id || session.user.role !== "student") {
       return NextResponse.json(
         { message: "Unauthorized." },
         { status: 401 }
@@ -20,7 +19,7 @@ export async function GET() {
     const currentStudent = await sql`
       SELECT student_id
       FROM students
-      WHERE student_id = ${session.studentId}
+      WHERE student_id = ${session.user.id}
         AND role = 'student'
       LIMIT 1
     `;
@@ -50,7 +49,7 @@ export async function GET() {
       LEFT JOIN courses c
         ON c.course_id = e.course_id
       WHERE s.role = 'student'
-        AND s.student_id <> ${session.studentId}
+        AND s.student_id <> ${session.user.id}
       GROUP BY
         s.student_id,
         s.name,

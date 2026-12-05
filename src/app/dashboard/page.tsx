@@ -6,7 +6,7 @@ import { DashboardShell } from "@/components/DashboardShell";
 import { Icon } from "@/components/Icon";
 import { QuickActions } from "@/components/QuickActions";
 import { StudyGroupCard } from "@/components/StudyGroupCard";
-import { getSession } from "@/lib/session";
+import { auth } from "@/auth";
 import { sql } from "@/lib/db";
 
 type DashboardGroup = {
@@ -18,16 +18,24 @@ type DashboardGroup = {
 };
 
 export default async function DashboardPage() {
-  const session = await getSession();
+  const session = await auth();
 
-  if (!session) {
+  if (!session?.user) {
+    redirect("/login");
+  }
+
+  if (session.user.role === "admin") {
+    redirect("/admin");
+  }
+
+  if (session.user.role !== "student") {
     redirect("/login");
   }
 
   const students = await sql`
     SELECT name, program, role
     FROM students
-    WHERE student_id = ${session.studentId}
+    WHERE student_id = ${session.user.id}
     LIMIT 1
   `;
 
@@ -51,7 +59,7 @@ export default async function DashboardPage() {
     FROM study_groups sg
     INNER JOIN group_memberships mine
       ON mine.group_id = sg.group_id
-      AND mine.student_id = ${session.studentId}
+      AND mine.student_id = ${session.user.id}
     LEFT JOIN courses c
       ON c.course_id = sg.course_id
     LEFT JOIN group_memberships gm
@@ -82,9 +90,9 @@ export default async function DashboardPage() {
           <span className="eyebrow">YOUR STUDY SPACE</span>
           <h1>
             Welcome back, {name.split(" ")[0]}{" "}
-            <span className="wave">✦</span>
+            <span className="wave">âœ¦</span>
           </h1>
-          <p>Here’s your academic overview. You’re doing great!</p>
+          <p>Hereâ€™s your academic overview. Youâ€™re doing great!</p>
         </div>
 
         <Link className="button button-primary" href="/study-groups">
@@ -102,7 +110,7 @@ export default async function DashboardPage() {
             </div>
 
             <Link className="text-link" href="/study-groups">
-              View all <span>→</span>
+              View all <span>â†’</span>
             </Link>
           </div>
 
@@ -144,9 +152,9 @@ export default async function DashboardPage() {
 
       <section className="growth-banner">
         <div className="growth-art">
-          <span>✦</span>
-          <span>✳</span>
-          <span>↗</span>
+          <span>âœ¦</span>
+          <span>âœ³</span>
+          <span>â†—</span>
         </div>
 
         <div className="growth-copy">

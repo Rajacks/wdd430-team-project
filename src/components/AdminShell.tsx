@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { signOut } from "next-auth/react";
 import { useState } from "react";
 import { Icon } from "@/components/Icon";
 
@@ -35,20 +36,14 @@ export function AdminShell({
     setError("");
 
     try {
-      const response = await fetch("/api/auth/logout", {
-        method: "POST",
+      await signOut({
+        redirect: false,
       });
-
-      if (!response.ok) {
-        throw new Error("Unable to log out. Please try again.");
-      }
 
       router.replace("/login");
       router.refresh();
-    } catch (err) {
-      setError(
-        err instanceof Error ? err.message : "Logout failed."
-      );
+    } catch {
+      setError("Unable to log out. Please try again.");
     }
   }
 

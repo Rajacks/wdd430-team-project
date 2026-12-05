@@ -3,6 +3,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { signOut } from "next-auth/react";
 import { DarkModeToggle } from "./DarkModeToggle";
 import { Icon, type IconName } from "./Icon";
 
@@ -28,13 +29,7 @@ export function Sidebar({
 
   async function handleLogout() {
     try {
-      const response = await fetch("/api/auth/logout", {
-        method: "POST",
-      });
-
-      if (!response.ok) {
-        throw new Error("Logout failed.");
-      }
+      await signOut({ redirect: false });
 
       onNavigate();
       router.replace("/login");
@@ -108,7 +103,7 @@ export function Sidebar({
             <p>Find your people and learn together.</p>
 
             <Link href="/connections" onClick={onNavigate}>
-              Explore connections <span>→</span>
+              Explore connections <span>â†’</span>
             </Link>
           </div>
 

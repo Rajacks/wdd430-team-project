@@ -1,6 +1,5 @@
-
 import { NextRequest, NextResponse } from "next/server";
-import { getSession } from "@/lib/session";
+import { auth } from "@/auth";
 import { sql } from "@/lib/db";
 
 type RouteContext = {
@@ -8,16 +7,18 @@ type RouteContext = {
 };
 
 async function authorizeStudent() {
-  const session = await getSession();
+  const session = await auth();
 
-  if (!session || session.role !== "student") {
+  if (!session?.user?.id || session.user.role !== "student") {
     return null;
   }
+
+  const studentId = session.user.id;
 
   const students = await sql`
     SELECT role
     FROM students
-    WHERE student_id = ${session.studentId}
+    WHERE student_id = ${studentId}
     LIMIT 1
   `;
 
@@ -25,7 +26,7 @@ async function authorizeStudent() {
     return null;
   }
 
-  return session;
+  return studentId;
 }
 
 async function validateGroup(groupId: string) {
@@ -52,9 +53,9 @@ export async function POST(
   { params }: RouteContext
 ) {
   try {
-    const session = await authorizeStudent();
+    const studentId = await authorizeStudent();
 
-    if (!session) {
+    if (!studentId) {
       return NextResponse.json(
         { error: "Unauthorized" },
         { status: 401 }
@@ -73,7 +74,7 @@ export async function POST(
     const existing = await sql`
       SELECT membership_id
       FROM group_memberships
-      WHERE student_id = ${session.studentId}
+      WHERE student_id = ${studentId}
         AND group_id = ${groupId}
       LIMIT 1
     `;
@@ -86,7 +87,7 @@ export async function POST(
 
     await sql`
       INSERT INTO group_memberships (student_id, group_id)
-      VALUES (${session.studentId}, ${groupId})
+      VALUES (${studentId}, ${groupId})
     `;
 
     return NextResponse.json({
@@ -107,9 +108,9 @@ export async function DELETE(
   { params }: RouteContext
 ) {
   try {
-    const session = await authorizeStudent();
+    const studentId = await authorizeStudent();
 
-    if (!session) {
+    if (!studentId) {
       return NextResponse.json(
         { error: "Unauthorized" },
         { status: 401 }
@@ -127,7 +128,7 @@ export async function DELETE(
 
     await sql`
       DELETE FROM group_memberships
-      WHERE student_id = ${session.studentId}
+      WHERE student_id = ${studentId}
         AND group_id = ${groupId}
     `;
 

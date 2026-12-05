@@ -4,6 +4,7 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { getSession, signOut } from "next-auth/react";
 import { Avatar } from "./Avatar";
 import { DarkModeToggle } from "./DarkModeToggle";
 import { Icon } from "./Icon";
@@ -88,24 +89,16 @@ export function Header({
 
     async function loadHomeAccount() {
       try {
-        const response = await fetch("/api/auth/session", {
-          cache: "no-store",
-        });
-
-        if (!response.ok) {
-          throw new Error("Unable to check login session.");
-        }
-
-        const data = await response.json();
+        const session = await getSession();
+        const user = session?.user;
 
         if (
-          data.authenticated &&
-          data.user &&
-          (data.user.role === "student" || data.user.role === "admin")
+          user &&
+          (user.role === "student" || user.role === "admin")
         ) {
           setHomeAccount({
-            name: data.user.name || "User",
-            role: data.user.role,
+            name: user.name || "User",
+            role: user.role,
           });
         } else {
           setHomeAccount(null);
@@ -127,13 +120,7 @@ export function Header({
     setLogoutLoading(true);
 
     try {
-      const response = await fetch("/api/auth/logout", {
-        method: "POST",
-      });
-
-      if (!response.ok) {
-        throw new Error("Logout failed.");
-      }
+      await signOut({ redirect: false });
 
       setAccount(null);
       setHomeAccount(null);
@@ -170,7 +157,7 @@ export function Header({
             aria-label="Search StudyPal"
             placeholder="Search anything..."
           />
-          <kbd>⌘ K</kbd>
+          <kbd>âŒ˜ K</kbd>
         </label>
 
         <div className="header-actions">
@@ -187,7 +174,7 @@ export function Header({
 
             {notificationsOpen && (
               <div className="notification-popover">
-                <strong>You’re all caught up!</strong>
+                <strong>Youâ€™re all caught up!</strong>
                 <p>New study updates will show up here.</p>
               </div>
             )}

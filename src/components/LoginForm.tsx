@@ -2,6 +2,7 @@
 "use client";
 
 import { useState, type FormEvent } from "react";
+import { signIn, getSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
 import { Icon } from "./Icon";
 
@@ -20,30 +21,28 @@ export function LoginForm() {
     setLoading(true);
 
     try {
-      const response = await fetch("/api/auth/login", {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
-        },
-        body: JSON.stringify({
-          email: email.trim().toLowerCase(),
-          password,
-        }),
+      const result = await signIn("credentials", {
+        email: email.trim().toLowerCase(),
+        password,
+        redirect: false,
       });
 
-      const data = await response.json();
-
-      if (!response.ok) {
-        setError(data.message || "Invalid email or password.");
+      if (!result || result.error) {
+        setError("Invalid email or password.");
         return;
       }
 
-      if (!["/dashboard", "/admin"].includes(data.redirectTo)) {
-        setError("Invalid login response.");
+      const session = await getSession();
+
+      if (!session?.user) {
+        setError("Unable to retrieve your session. Please try again.");
         return;
       }
 
-      router.push(data.redirectTo);
+      const redirectTo =
+        session.user.role === "admin" ? "/admin" : "/dashboard";
+
+      router.push(redirectTo);
       router.refresh();
     } catch (error) {
       console.error("Login error:", error);
