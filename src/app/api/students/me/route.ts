@@ -1,26 +1,25 @@
-
 import { NextResponse } from "next/server";
 import { sql } from "@/lib/db";
-import { getSession } from "@/lib/session";
+import { auth } from "@/auth";
 
 export const dynamic = "force-dynamic";
 
 async function getCurrentStudent() {
-  const session = await getSession();
+  const session = await auth();
 
-  if (!session || session.role !== "student") {
+  if (!session?.user?.id || session.user.role !== "student") {
     return null;
   }
 
   const students = await sql`
     SELECT student_id
     FROM students
-    WHERE student_id = ${session.studentId}
+    WHERE student_id = ${session.user.id}
       AND role = 'student'
     LIMIT 1
   `;
 
-  return students.length > 0 ? session.studentId : null;
+  return students.length > 0 ? session.user.id : null;
 }
 
 export async function GET() {

@@ -1,30 +1,31 @@
-
 import { NextResponse } from "next/server";
-import { getSession } from "@/lib/session";
+import { auth } from "@/auth";
 import { sql } from "@/lib/db";
 
 export async function GET() {
   try {
-    const session = await getSession();
+    const session = await auth();
 
-    if (!session) {
+    if (!session?.user?.id) {
       return NextResponse.json(
         { error: "Unauthorized" },
         { status: 401 }
       );
     }
 
-    if (session.role !== "student") {
+    if (session.user.role !== "student") {
       return NextResponse.json(
         { error: "Forbidden" },
         { status: 403 }
       );
     }
 
+    const studentId = session.user.id;
+
     const students = await sql`
       SELECT role
       FROM students
-      WHERE student_id = ${session.studentId}
+      WHERE student_id = ${studentId}
       LIMIT 1
     `;
 
@@ -44,7 +45,7 @@ export async function GET() {
           SELECT 1
           FROM group_memberships mine
           WHERE mine.group_id = sg.group_id
-            AND mine.student_id = ${session.studentId}
+            AND mine.student_id = ${studentId}
         ) AS joined,
         COUNT(DISTINCT gm.student_id)::int AS member_count
       FROM study_groups sg

@@ -1,4 +1,3 @@
-
 import NextAuth from "next-auth";
 import Credentials from "next-auth/providers/credentials";
 import { sql } from "@/lib/db";
@@ -84,8 +83,16 @@ export const { handlers, auth, signIn, signOut } = NextAuth({
 
     async session({ session, token }) {
       if (session.user) {
-        session.user.id = token.studentId;
-        session.user.role = token.role;
+        const studentId = token.studentId;
+        const role = token.role;
+
+        if (
+          typeof studentId === "string" &&
+          (role === "student" || role === "admin")
+        ) {
+          session.user.id = studentId;
+          session.user.role = role;
+        }
       }
 
       return session;
