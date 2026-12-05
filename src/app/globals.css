@@ -7,7 +7,7 @@
   --primary: #2563eb;
   --purple: #7c3aed;
   --cyan: #06b6d4;
-  --secondary-text: #64748b;
+  --secondary-text: #475569;
   --border: #e2e8f0;
   --font-sans: var(--font-inter), Inter, Arial, sans-serif;
 }
@@ -24,7 +24,7 @@
   --foreground: #e2e8f0;
   --card: #172338;
   --border: #2b3a51;
-  --secondary-text: #9aa9bd;
+  --secondary-text: #cbd5e1;
 }
 
 * {
@@ -169,7 +169,7 @@ button {
   place-items: center;
   border-radius: 11px;
   color: #fff;
-  background: linear-gradient(145deg, #2563eb, #7c3aed);
+  background: linear-gradient(145deg, #1e3a8a, #4c1d95);
   box-shadow: 0 4px 9px #4f46e533;
 }
 
@@ -276,11 +276,11 @@ button {
 }
 
 .hero-pill span {
-  color: #b45309;
+  color: #8a4b00;
 }
 
 .hero-pill i {
-  color: #334155;
+  color: #475569;
   font-style: normal;
 }
 
@@ -592,7 +592,7 @@ button {
 
 .floating-note small {
   margin-top: 3px;
-  color: #64748b;
+  color: #334155;
   font-size: 9px;
 }
 
@@ -708,7 +708,7 @@ button {
   position: absolute;
   top: 24px;
   right: 20px;
-  color: #64748b;
+  color: #334155;
 }
 
 .landing-about {
@@ -1570,15 +1570,18 @@ button {
 }
 
 .avatar-coral {
-  background: linear-gradient(145deg, #bd5f42, #a64546);
+  color: #ffffff;
+  background: #9f1239;
 }
 
 .avatar-blue {
-  background: linear-gradient(145deg, #3b7db3, #324c9e);
+  color: #ffffff;
+  background: #1e40af;
 }
 
 .avatar-purple {
-  background: linear-gradient(145deg, #8c58c4, #4c2c93);
+  color: #ffffff;
+  background: #5b21b6;
 }
 
 .avatar-green {
@@ -4033,45 +4036,4 @@ button {
   .settings-option {
     gap: 9px;
   }
-}
-
-/* WCAG AAA contrast improvements */
-
-/* Avatar backgrounds */
-.avatar-coral {
-  color: #ffffff;
-  background: #9f1239;
-}
-
-.avatar-blue {
-  color: #ffffff;
-  background: #1e40af;
-}
-
-.avatar-purple {
-  color: #ffffff;
-  background: #5b21b6;
-}
-
-/* Landing navigation */
-.landing-nav-link {
-  color: #475569;
-}
-
-/* Hero badge text */
-.hero-pill span {
-  color: #8a4b00;
-}
-
-.hero-pill i {
-  color: #475569;
-}
-
-/* Improve secondary text contrast */
-:root {
-  --secondary-text: #475569;
-}
-
-:root[data-theme="dark"] {
-  --secondary-text: #cbd5e1;
 }
