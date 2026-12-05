@@ -1,6 +1,5 @@
 
 import type { Metadata } from "next";
-import { DemoSessionProvider } from "@/components/DemoSessionProvider";
 import { Inter } from "next/font/google";
 import "./globals.css";
 
@@ -12,11 +11,13 @@ export const metadata: Metadata = {
     "Find study groups, connect with classmates, and make your academic journey a little less solo.",
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default function RootLayout({
+  children,
+}: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" data-scroll-behavior="smooth">
       <body className={`${inter.variable} h-full antialiased`}>
-        <DemoSessionProvider>{children}</DemoSessionProvider>
+        {children}
       </body>
     </html>
   );
